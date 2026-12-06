@@ -1,5 +1,7 @@
-const CACHE_NAME = "lgm-guide-v2";
-const ASSETS = [
+const CACHE_NAME = "lgm-guide-v3";
+
+// Must-have files: if one is missing the install fails, so keep this list short.
+const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
@@ -7,9 +9,20 @@ const ASSETS = [
   "./icon-512.png"
 ];
 
+// Nice-to-have images: cached when available so they also show offline.
+const OPTIONAL_ASSETS = [
+  "./image.jpg",
+  "./photo-kitchen.jpg",
+  "./photo-door.jpg"
+];
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(CORE_ASSETS).then(() =>
+        Promise.all(OPTIONAL_ASSETS.map((url) => cache.add(url).catch(() => {})))
+      )
+    )
   );
   self.skipWaiting();
 });
@@ -37,14 +50,24 @@ self.addEventListener("fetch", (event) => {
           return res;
         })
         .catch(() =>
-          caches.match(event.request).then((cached) => cached || caches.match("./index.html"))
+          caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match("./index.html"))
         )
     );
     return;
   }
 
-  // Static assets (icons, manifest): cache-first is fine, these rarely change.
+  // Static assets (icons, photos, manifest): cache-first, and remember anything
+  // from this site that we fetch so it keeps working offline.
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    caches.match(event.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(event.request).then((res) => {
+        if (res.ok && new URL(event.request.url).origin === self.location.origin) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      });
+    })
   );
 });
