@@ -844,7 +844,10 @@
           var m = titleHit || li.textContent.toLowerCase().indexOf(q) !== -1;
           li.hidden = !m; if (m) hits++;
         });
-        d.querySelectorAll('.content > p').forEach(function(p){ p.hidden = !titleHit; });
+        d.querySelectorAll('.content > p').forEach(function(p){
+          var m = titleHit || p.textContent.toLowerCase().indexOf(q) !== -1;
+          p.hidden = !m; if (m && !p.classList.contains('note')) hits++;
+        });
         d.querySelectorAll('.subhead').forEach(function(h){
           var ul = h.nextElementSibling;
           h.hidden = !!(ul && ul.tagName === 'UL' && !ul.querySelector('li:not([hidden])'));
